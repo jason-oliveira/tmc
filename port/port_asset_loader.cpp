@@ -1271,3 +1271,74 @@ extern "C" const u8* Port_GetSpriteAnimationData(u16 spriteIndex, u32 animIndex)
 
     return static_cast<const u8*>(Port_ResolveRomData(animGbaAddr));
 }
+
+#include <SDL3/SDL.h>
+
+std::optional<std::filesystem::path> FindEditableAssetsRoot() {
+    const std::optional<std::filesystem::path> exeDir = []() -> std::optional<std::filesystem::path> {
+#ifdef _WIN32
+        std::wstring buffer(MAX_PATH, L'\0');
+        DWORD len = GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
+        if (len == 0) return std::nullopt;
+        while (len >= buffer.size() - 1) {
+            buffer.resize(buffer.size() * 2);
+            len = GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
+            if (len == 0) return std::nullopt;
+        }
+        buffer.resize(len);
+        return std::filesystem::path(buffer).parent_path();
+#else
+        const char* basePath = SDL_GetBasePath();
+        if (basePath) {
+            std::filesystem::path p = basePath;
+            SDL_free(const_cast<char*>(basePath));
+            return p;
+        }
+        return std::filesystem::current_path();
+#endif
+    }();
+
+    if (!exeDir.has_value()) return std::nullopt;
+
+    const std::filesystem::path candidate = *exeDir / "assets_src";
+    if (std::filesystem::exists(candidate / "gfx_groups.json") &&
+        std::filesystem::exists(candidate / "palette_groups.json") &&
+        std::filesystem::exists(candidate / "palettes.json")) {
+        return candidate;
+    }
+    return std::nullopt;
+}
+
+std::optional<std::filesystem::path> FindRuntimeAssetsRoot() {
+    const std::optional<std::filesystem::path> exeDir = []() -> std::optional<std::filesystem::path> {
+#ifdef _WIN32
+        std::wstring buffer(MAX_PATH, L'\0');
+        DWORD len = GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
+        if (len == 0) return std::nullopt;
+        while (len >= buffer.size() - 1) {
+            buffer.resize(buffer.size() * 2);
+            len = GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
+            if (len == 0) return std::nullopt;
+        }
+        buffer.resize(len);
+        return std::filesystem::path(buffer).parent_path();
+#else
+        const char* basePath = SDL_GetBasePath();
+        if (basePath) {
+            std::filesystem::path p = basePath;
+            SDL_free(const_cast<char*>(basePath));
+            return p;
+        }
+        return std::filesystem::current_path();
+#endif
+    }();
+
+    if (!exeDir.has_value()) return std::nullopt;
+
+    const std::filesystem::path candidate = *exeDir / "assets";
+    if (std::filesystem::exists(candidate / "gfx_groups.json") &&
+        std::filesystem::exists(candidate / "palette_groups.json")) {
+        return candidate;
+    }
+    return std::nullopt;
+}
